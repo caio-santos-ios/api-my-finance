@@ -14,12 +14,27 @@ namespace api_finances.src.Services
         IAttachmentRepository attachmentRepository
     ) : IOperationService
     {
+        private static void NormalizeSubcategoryFilter(BsonDocument filter)
+        {
+            if (!filter.Contains("subcategoryId")) return;
+            var val = filter["subcategoryId"];
+            if (val.IsBsonDocument && val.AsBsonDocument.Contains("$eq") && val.AsBsonDocument["$eq"].IsString)
+            {
+                string raw = val.AsBsonDocument["$eq"].AsString;
+                if (ObjectId.TryParse(raw, out ObjectId objId))
+                {
+                    filter["subcategoryId"] = new BsonDocument("$in", new BsonArray { raw, objId });
+                }
+            }
+        }
+
         #region READ
         public async Task<ResponseApi<PaginationApi<List<dynamic>>>> GetAllAsync(GetAllRequest request)
         {
             try
             {
                 PaginationUtil<Operation> pagination = new(request.QueryParams);
+                NormalizeSubcategoryFilter(pagination.PipelineFilter);
                 BsonDocument[] pipeline = [
                     new("$match", pagination.PipelineFilter),
                     new("$sort", pagination.PipelineSort),
@@ -116,6 +131,7 @@ namespace api_finances.src.Services
             try
             {
                 PaginationUtil<Operation> pagination = new(request.QueryParams);
+                NormalizeSubcategoryFilter(pagination.PipelineFilter);
                 BsonDocument[] pipeline = [
                     new("$match", pagination.PipelineFilter),
                     new("$sort", pagination.PipelineSort),
