@@ -35,6 +35,14 @@ namespace api_finances.src.Services
                                 { "else", new BsonDocument("$toObjectId", "$categoryId") }
                             })
                         },
+                        { "subcategoryObjId", new BsonDocument("$convert", new BsonDocument
+                            {
+                                { "input", "$subcategoryId" },
+                                { "to", "objectId" },
+                                { "onError", BsonNull.Value },
+                                { "onNull", BsonNull.Value }
+                            })
+                        },
                         { "bankObjId", new BsonDocument("$cond", new BsonDocument
                             {
                                 { "if", new BsonDocument("$in", new BsonArray { "$bankId", new BsonArray { BsonNull.Value, "" } }) },
@@ -52,6 +60,7 @@ namespace api_finances.src.Services
                     }),
 
                     MongoUtil.Lookup("categories", ["$categoryObjId"], ["$_id"], "_categories", [["deleted", false]], 1),
+                    MongoUtil.Lookup("categories", ["$subcategoryObjId"], ["$_id"], "_subcategories", [["deleted", false]], 1),
                     MongoUtil.Lookup("banks", ["$bankObjId"], ["$_id"], "_banks", [["deleted", false]], 1),
                     MongoUtil.Lookup("banks", ["$destinationBankObjId"], ["$_id"], "_destinationBanks", [["deleted", false]], 1),
 
@@ -65,6 +74,14 @@ namespace api_finances.src.Services
                         {"active", 1},
                         {"createdAt", 1},
                         {"categoryId", 1},
+                        {"subcategoryId", new BsonDocument("$cond", new BsonDocument
+                            {
+                                { "if", new BsonDocument("$in", new BsonArray { "$subcategoryId", new BsonArray { BsonNull.Value, "" } }) },
+                                { "then", BsonNull.Value },
+                                { "else", new BsonDocument("$toString", "$subcategoryId") }
+                            })
+                        },
+                        {"subcategoryName", MongoUtil.First("_subcategories.name")},
                         {"bankId", 1},
                         {"destinationBankId", 1},
                         {"repeat", 1},
@@ -112,6 +129,14 @@ namespace api_finances.src.Services
                                 { "else", new BsonDocument("$toObjectId", "$categoryId") }
                             })
                         },
+                        { "subcategoryObjId", new BsonDocument("$convert", new BsonDocument
+                            {
+                                { "input", "$subcategoryId" },
+                                { "to", "objectId" },
+                                { "onError", BsonNull.Value },
+                                { "onNull", BsonNull.Value }
+                            })
+                        },
                         { "bankObjId", new BsonDocument("$cond", new BsonDocument
                             {
                                 { "if", new BsonDocument("$in", new BsonArray { "$bankId", new BsonArray { BsonNull.Value, "" } }) },
@@ -129,6 +154,7 @@ namespace api_finances.src.Services
                     }),
 
                     MongoUtil.Lookup("categories", ["$categoryObjId"], ["$_id"], "_categories", [["deleted", false]], 1),
+                    MongoUtil.Lookup("categories", ["$subcategoryObjId"], ["$_id"], "_subcategories", [["deleted", false]], 1),
                     MongoUtil.Lookup("banks", ["$bankObjId"], ["$_id"], "_banks", [["deleted", false]], 1),
                     MongoUtil.Lookup("banks", ["$destinationBankObjId"], ["$_id"], "_destinationBanks", [["deleted", false]], 1),
 
@@ -142,6 +168,14 @@ namespace api_finances.src.Services
                         {"active", 1},
                         {"createdAt", 1},
                         {"categoryId", 1},
+                        {"subcategoryId", new BsonDocument("$cond", new BsonDocument
+                            {
+                                { "if", new BsonDocument("$in", new BsonArray { "$subcategoryId", new BsonArray { BsonNull.Value, "" } }) },
+                                { "then", BsonNull.Value },
+                                { "else", new BsonDocument("$toString", "$subcategoryId") }
+                            })
+                        },
+                        {"subcategoryName", MongoUtil.First("_subcategories.name")},
                         {"bankId", 1},
                         {"destinationBankId", 1},
                         {"repeat", 1},
@@ -180,7 +214,14 @@ namespace api_finances.src.Services
                     }),
                     new("$addFields", new BsonDocument
                     {
-                        {"id", new BsonDocument("$toString", "$_id")}
+                        {"id", new BsonDocument("$toString", "$_id")},
+                        {"subcategoryId", new BsonDocument("$cond", new BsonDocument
+                            {
+                                { "if", new BsonDocument("$in", new BsonArray { "$subcategoryId", new BsonArray { BsonNull.Value, "" } }) },
+                                { "then", BsonNull.Value },
+                                { "else", new BsonDocument("$toString", "$subcategoryId") }
+                            })
+                        }
                     }),
                     new("$project", new BsonDocument
                     {
@@ -215,6 +256,9 @@ namespace api_finances.src.Services
 
                 Operation operation = ObjectMapper.Map<CreateOperationRequest, Operation>(request);
                 operation.Recurrence = request.Repeat ? request.Recurrence : string.Empty;
+                operation.SubcategoryId = (request.Type == "transfer" || string.IsNullOrWhiteSpace(request.SubcategoryId))
+                    ? null
+                    : request.SubcategoryId.Trim();
 
                 Operation? response = await repository.CreateAsync(operation);
                 if (response is null) return new(null, 400, "Falha ao criar conta.");
@@ -260,6 +304,9 @@ namespace api_finances.src.Services
                 existed.CreatedAt = request.CreatedAt;
                 existed.Value = request.Value;
                 existed.CategoryId = request.CategoryId;
+                existed.SubcategoryId = (request.Type == "transfer" || string.IsNullOrWhiteSpace(request.SubcategoryId))
+                    ? null
+                    : request.SubcategoryId.Trim();
                 existed.BankId = request.BankId;
                 existed.DestinationBankId = request.DestinationBankId;
                 existed.Description = request.Description;

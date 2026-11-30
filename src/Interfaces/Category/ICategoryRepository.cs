@@ -9,6 +9,8 @@ namespace api_finances.src.Interfaces
         Task<List<dynamic>> GetSelectAsync(BsonDocument[] pipeline);
         Task<dynamic?> GetByIdAggregateAsync(BsonDocument[] pipeline);
         Task<Category?> GetByIdAsync(string id);
+        Task<List<Category>> GetByUserAsync(string userId);
+        Task<bool> HasActiveSubcategoriesAsync(string parentId);
         Task<long> GetNextCode(string userId);
         Task<int> GetCountDocumentsAsync(BsonDocument[] pipeline);
         Task<Category?> CreateAsync(Category entity);

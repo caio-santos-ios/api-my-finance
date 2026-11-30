@@ -29,5 +29,9 @@ namespace api_finances.src.Models
 
         [BsonElement("irSubtype")]
         public string? IrSubtype { get; set; }
+
+        [BsonElement("parentId")]
+        [BsonRepresentation(BsonType.ObjectId)]
+        public string? ParentId { get; set; }
     }
 }

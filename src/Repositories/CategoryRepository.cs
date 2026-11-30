@@ -29,6 +29,14 @@ namespace api_finances.src.Repository
         {
             return await context.Categories.Find(x => x.Id == id && !x.Deleted).FirstOrDefaultAsync();
         }
+        public async Task<List<Category>> GetByUserAsync(string userId)
+        {
+            return await context.Categories.Find(x => x.CreatedBy == userId && !x.Deleted).SortBy(x => x.Name).ToListAsync();
+        }
+        public async Task<bool> HasActiveSubcategoriesAsync(string parentId)
+        {
+            return await context.Categories.Find(x => x.ParentId == parentId && !x.Deleted).AnyAsync();
+        }
         public async Task<long> GetNextCode(string userId)
         {
             return await context.Categories.Find(x => x.CreatedBy == userId).CountDocumentsAsync() + 1;

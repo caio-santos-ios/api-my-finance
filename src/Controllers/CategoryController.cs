@@ -30,6 +30,18 @@ namespace api_finances.src.Controllers
         }
 
         [Authorize]
+        [HttpGet("tree")]
+        public async Task<IActionResult> GetTree(
+            [FromQuery] string? name = null,
+            [FromQuery] string? type = null,
+            [FromQuery] DateTime? startDate = null,
+            [FromQuery] DateTime? endDate = null)
+        {
+            ResponseApi<List<dynamic>> response = await service.GetTreeAsync(UserId, name, type, startDate, endDate);
+            return StatusCode(response.StatusCode, response.Result);
+        }
+
+        [Authorize]
         [HttpGet("select")]
         public async Task<IActionResult> GetSelect()
         {

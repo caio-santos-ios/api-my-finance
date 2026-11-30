@@ -20,5 +20,7 @@ namespace api_finances.src.Requests
         public string? IrTreatment { get; set; }
 
         public string? IrSubtype { get; set; }
+
+        public string? ParentId { get; set; }
     }
 }
