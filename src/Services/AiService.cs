@@ -26,9 +26,9 @@ namespace api_finances.src.Services
                 if (string.IsNullOrWhiteSpace(apiKey) || apiKey == "SUA_CHAVE_AQUI")
                 {
                     return new(
-                        "Olá! Sou seu assistente financeiro no **My Finances**. 💡\n\nPara começar a conversar comigo, configure sua chave da API do Google Gemini (`GEMINI_API_KEY`) no arquivo `.env` do backend.",
+                        "O **Assistente de IA** não está disponível para contas gratuitas. 🔒\n\nEm breve você poderá ativar um plano para contar com análises financeiras inteligentes e personalizadas no **My Finances**.",
                         200,
-                        "Chave do Gemini não configurada no .env."
+                        "Recurso de IA indisponível para contas gratuitas."
                     );
                 }
 
