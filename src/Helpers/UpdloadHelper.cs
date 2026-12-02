@@ -11,36 +11,37 @@ namespace api_finances.src.Helpers
         {
             try
             {
-                string extension = Path.GetExtension(file.FileName).ToLower();
-                bool isHeic = extension == ".heic" || extension == ".heif";
+                string extension = Path.GetExtension(file.FileName).ToLowerInvariant();
                 string fileName = Guid.NewGuid().ToString();
 
                 using var memoryStream = new MemoryStream();
-
-                if (isHeic)
-                {
-                    // using var inputStream = file.OpenReadStream();
-                    // using var image = await Image.LoadAsync(inputStream);
-                    // await image.SaveAsJpegAsync(memoryStream);
-                    // memoryStream.Position = 0;
-                    // extension = ".jpg";
-                }
-                else
-                {
-                }
                 await file.CopyToAsync(memoryStream);
                 memoryStream.Position = 0;
+
+                HashSet<string> imageExtensions = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"];
+                if (imageExtensions.Contains(extension))
+                {
+                    var imgParams = new ImageUploadParams
+                    {
+                        File = new FileDescription(fileName + extension, memoryStream),
+                        Folder = $"my-finances/{folder}",
+                        PublicId = fileName
+                    };
+
+                    ImageUploadResult imgResult = await cloudinary.UploadAsync(imgParams);
+                    return imgResult.SecureUrl?.ToString() ?? "";
+                }
 
                 var uploadParams = new RawUploadParams
                 {
                     File = new FileDescription(fileName + extension, memoryStream),
                     Folder = $"my-finances/{folder}",
-                    PublicId = fileName
+                    PublicId = fileName + extension
                 };
 
                 RawUploadResult result = await cloudinary.UploadAsync(uploadParams);
 
-                return result.SecureUrl.ToString();
+                return result.SecureUrl?.ToString() ?? "";
             }
             catch
             {

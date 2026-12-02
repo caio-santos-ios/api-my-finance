@@ -15,6 +15,29 @@ namespace api_finances.src.Services
         UploadHelper uploadHelper
     ) : IAttachmentService
     {
+        private static readonly HashSet<string> AllowedExtensions =
+        [
+            ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic", ".heif",
+            ".pdf",
+            ".xlsx", ".xls", ".csv", ".ods"
+        ];
+
+        private const long MaxFileSizeBytes = 15 * 1024 * 1024; // 15 MB
+
+        private static BsonDocument AttachmentProjection => new()
+        {
+            {"_id", 0},
+            {"id", new BsonDocument("$toString", "$_id")},
+            {"parentId", 1},
+            {"parent", 1},
+            {"uri", 1},
+            {"fileName", 1},
+            {"contentType", 1},
+            {"size", 1},
+            {"active", 1},
+            {"createdAt", 1}
+        };
+
         #region READ
         public async Task<ResponseApi<PaginationApi<List<dynamic>>>> GetAllAsync(GetAllRequest request)
         {
@@ -26,32 +49,14 @@ namespace api_finances.src.Services
                     new("$sort", pagination.PipelineSort),
                     new("$skip", pagination.Skip),
                     new("$limit", pagination.Limit),
-
-                    new("$addFields", new BsonDocument
-                    {
-                        {"categoryObjId", new BsonDocument("$toObjectId", "$categoryId")}
-                    }),
-
-                    MongoUtil.Lookup("categories", ["$categoryObjId"], ["$_id"], "_categories", [["deleted", false]], 1),
-
-                    new("$project", new BsonDocument
-                    {
-                        {"_id", 0},
-                        {"id", new BsonDocument("$toString", "$_id")},
-                        {"description", 1},
-                        {"value", 1},
-                        {"type", 1},
-                        {"active", 1},
-                        {"createdAt", 1},
-                        {"categoryName", MongoUtil.First("_categories.name")},
-                    }),
+                    new("$project", AttachmentProjection),
                     new("$sort", pagination.PipelineSort),
                 ];
 
                 List<dynamic> entities = await repository.GetAllAsync(pipeline);
                 int count = await repository.GetCountDocumentsAsync(pipeline);
                 PaginationApi<List<dynamic>> data = new(entities, count, pagination.PageNumber, pagination.PageSize);
-                return new(data, 200, "Operações listados com sucesso");
+                return new(data, 200, "Anexos listados com sucesso");
             }
             catch (Exception ex)
             {
@@ -66,30 +71,12 @@ namespace api_finances.src.Services
                 BsonDocument[] pipeline = [
                     new("$match", pagination.PipelineFilter),
                     new("$sort", pagination.PipelineSort),
-
-                    new("$addFields", new BsonDocument
-                    {
-                        {"categoryObjId", new BsonDocument("$toObjectId", "$categoryId")}
-                    }),
-
-                    MongoUtil.Lookup("categories", ["$categoryObjId"], ["$_id"], "_categories", [["deleted", false]], 1),
-
-                    new("$project", new BsonDocument
-                    {
-                        {"_id", 0},
-                        {"id", new BsonDocument("$toString", "$_id")},
-                        {"description", 1},
-                        {"value", 1},
-                        {"type", 1},
-                        {"active", 1},
-                        {"createdAt", 1},
-                        {"categoryName", MongoUtil.First("_categories.name")},
-                    }),
+                    new("$project", AttachmentProjection),
                     new("$sort", pagination.PipelineSort),
                 ];
 
                 List<dynamic> entities = await repository.GetSelectAsync(pipeline);
-                return new(entities, 200, "Operações listados com sucesso");
+                return new(entities, 200, "Anexos listados com sucesso");
             }
             catch (Exception ex)
             {
@@ -105,14 +92,7 @@ namespace api_finances.src.Services
                         {"_id", new ObjectId(id)},
                         {"deleted", false}
                     }),
-
-                    new("$project", new BsonDocument
-                    {
-                        {"_id", 0},
-                        {"id", new BsonDocument("$toString", "$_id")},
-                        {"name", 1},
-                        {"code", 1}
-                    }),
+                    new("$project", AttachmentProjection),
                 ];
 
                 dynamic? entity = await repository.GetByIdAggregateAsync(pipeline);
@@ -131,11 +111,26 @@ namespace api_finances.src.Services
         {
             try
             {
-                if (request.File is null) return new(null, 400, "Falha ao salvar anexo");
+                if (request.File is null || request.File.Length == 0)
+                    return new(null, 400, "Selecione um arquivo válido para anexar.");
+
+                if (request.File.Length > MaxFileSizeBytes)
+                    return new(null, 400, "O arquivo excede o limite máximo de 15 MB.");
+
+                string extension = Path.GetExtension(request.File.FileName).ToLowerInvariant();
+                if (!AllowedExtensions.Contains(extension))
+                    return new(null, 400, "Tipo de arquivo não suportado. Envie fotos, PDF ou planilhas (XLSX, XLS, CSV, ODS).");
+
                 Attachment attachment = ObjectMapper.Map<CreateAttachmentRequest, Attachment>(request);
 
-                string uri = await uploadHelper.SaveFileAsync(request.File!, request.Parent);
+                string uri = await uploadHelper.SaveFileAsync(request.File, request.Parent);
+                if (string.IsNullOrWhiteSpace(uri))
+                    return new(null, 500, "Falha ao enviar o arquivo para o armazenamento.");
+
                 attachment.Uri = uri;
+                attachment.FileName = request.File.FileName;
+                attachment.ContentType = request.File.ContentType ?? string.Empty;
+                attachment.Size = request.File.Length;
 
                 Attachment? response = await repository.CreateAsync(attachment);
                 if (response is null) return new(null, 400, "Falha ao salvar anexo.");
@@ -186,7 +181,7 @@ namespace api_finances.src.Services
 
                 await repository.DeleteAsync(entity);
 
-                return new(entity, 204, "Anexo excluído com sucesso");
+                return new(entity, 200, "Anexo excluído com sucesso");
             }
             catch (Exception ex)
             {

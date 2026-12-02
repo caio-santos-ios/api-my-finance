@@ -17,5 +17,14 @@ namespace api_finances.src.Models
 
         [BsonElement("uri")]
         public string Uri { get; set; } = string.Empty;
+
+        [BsonElement("fileName")]
+        public string FileName { get; set; } = string.Empty;
+
+        [BsonElement("contentType")]
+        public string ContentType { get; set; } = string.Empty;
+
+        [BsonElement("size")]
+        public long Size { get; set; }
     }
 }
