@@ -18,14 +18,16 @@ namespace api_finances.src.Helpers
                 await file.CopyToAsync(memoryStream);
                 memoryStream.Position = 0;
 
-                HashSet<string> imageExtensions = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"];
+                HashSet<string> imageExtensions = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic", ".heif"];
                 if (imageExtensions.Contains(extension))
                 {
+                    bool isHeic = extension == ".heic" || extension == ".heif";
                     var imgParams = new ImageUploadParams
                     {
                         File = new FileDescription(fileName + extension, memoryStream),
                         Folder = $"my-finances/{folder}",
-                        PublicId = fileName
+                        PublicId = fileName,
+                        Format = isHeic ? "jpg" : null
                     };
 
                     ImageUploadResult imgResult = await cloudinary.UploadAsync(imgParams);
