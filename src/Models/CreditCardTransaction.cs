@@ -18,6 +18,12 @@ public class CreditCardTransaction : ModelBase
     [BsonElement("categoryId")]
     public string? CategoryId { get; set; }
 
+    [BsonElement("subcategoryId")]
+    public string? SubcategoryId { get; set; }
+
+    [BsonElement("subcategoryIds")]
+    public List<string> SubcategoryIds { get; set; } = [];
+
     [BsonElement("description")]
     public string Description { get; set; } = string.Empty;
 

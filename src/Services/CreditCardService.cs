@@ -322,19 +322,35 @@ namespace api_finances.src.Services
                     .ToListAsync();
                 var catMap = categories.ToDictionary(c => c.Id, c => c.Name);
 
-                var result = txs.Select(t => new CreditCardTransactionResponseDto
+                var result = txs.Select(t =>
                 {
-                    Id = t.Id,
-                    CreditCardId = t.CreditCardId,
-                    InvoiceId = t.InvoiceId,
-                    CategoryId = t.CategoryId,
-                    CategoryName = !string.IsNullOrEmpty(t.CategoryId) && catMap.TryGetValue(t.CategoryId, out string? cn) ? cn : "Sem categoria",
-                    Description = t.Description,
-                    Value = t.Value,
-                    Date = t.Date,
-                    InstallmentNumber = t.InstallmentNumber,
-                    TotalInstallments = t.TotalInstallments,
-                    InstallmentGroupId = t.InstallmentGroupId
+                    List<string> subIds = t.SubcategoryIds is { Count: > 0 }
+                        ? t.SubcategoryIds
+                        : (!string.IsNullOrWhiteSpace(t.SubcategoryId) ? [t.SubcategoryId!] : []);
+                    List<string> subNames = subIds
+                        .Select(sid => catMap.TryGetValue(sid, out string? sn) ? sn : null)
+                        .Where(sn => !string.IsNullOrEmpty(sn))
+                        .Select(sn => sn!)
+                        .ToList();
+
+                    return new CreditCardTransactionResponseDto
+                    {
+                        Id = t.Id,
+                        CreditCardId = t.CreditCardId,
+                        InvoiceId = t.InvoiceId,
+                        CategoryId = t.CategoryId,
+                        CategoryName = !string.IsNullOrEmpty(t.CategoryId) && catMap.TryGetValue(t.CategoryId, out string? cn) ? cn : "Sem categoria",
+                        SubcategoryId = subIds.Count > 0 ? subIds[0] : null,
+                        SubcategoryIds = subIds,
+                        SubcategoryName = subNames.Count > 0 ? subNames[0] : null,
+                        SubcategoryNames = subNames,
+                        Description = t.Description,
+                        Value = t.Value,
+                        Date = t.Date,
+                        InstallmentNumber = t.InstallmentNumber,
+                        TotalInstallments = t.TotalInstallments,
+                        InstallmentGroupId = t.InstallmentGroupId
+                    };
                 }).ToList();
 
                 if (!string.IsNullOrWhiteSpace(orderBy))
@@ -348,6 +364,28 @@ namespace api_finances.src.Services
             {
                 return new(null, 500, $"Erro ao listar lançamentos da fatura: {ex.Message}");
             }
+        }
+
+        private static (List<string> Ids, string? PrimaryId) NormalizeSubcategoryIds(List<string>? subcategoryIds, string? subcategoryId)
+        {
+            List<string> ids = [];
+            if (subcategoryIds is { Count: > 0 })
+            {
+                foreach (string raw in subcategoryIds)
+                {
+                    if (!string.IsNullOrWhiteSpace(raw))
+                    {
+                        string trimmed = raw.Trim();
+                        if (!ids.Contains(trimmed)) ids.Add(trimmed);
+                    }
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(subcategoryId))
+            {
+                string trimmed = subcategoryId.Trim();
+                if (!ids.Contains(trimmed)) ids.Add(trimmed);
+            }
+            return (ids, ids.Count > 0 ? ids[0] : null);
         }
 
         public async Task<ResponseApi<List<CreditCardTransaction>>> CreateTransactionAsync(string userId, string cardId, CreateCreditCardTransactionRequest request)
@@ -377,11 +415,15 @@ namespace api_finances.src.Services
 
                     decimal installmentValue = i == 1 ? baseInstallment + remainder : baseInstallment;
 
+                    var (subIds, primarySubId) = NormalizeSubcategoryIds(request.SubcategoryIds, request.SubcategoryId);
+
                     var tx = new CreditCardTransaction
                     {
                         CreditCardId = card.Id,
                         InvoiceId = invoice.Id,
                         CategoryId = string.IsNullOrWhiteSpace(request.CategoryId) ? null : request.CategoryId.Trim(),
+                        SubcategoryId = primarySubId,
+                        SubcategoryIds = subIds,
                         Description = request.Description.Trim(),
                         Value = installmentValue,
                         Date = txDate,
@@ -420,8 +462,12 @@ namespace api_finances.src.Services
                     .FirstOrDefaultAsync();
                 if (tx is null) return new(null, 404, "Lançamento não encontrado.");
 
+                var (subIds, primarySubId) = NormalizeSubcategoryIds(request.SubcategoryIds, request.SubcategoryId);
+
                 tx.Description = request.Description.Trim();
                 tx.CategoryId = string.IsNullOrWhiteSpace(request.CategoryId) ? null : request.CategoryId.Trim();
+                tx.SubcategoryId = primarySubId;
+                tx.SubcategoryIds = subIds;
                 tx.Value = request.Value;
                 tx.Date = DateTime.SpecifyKind(request.Date.Date, DateTimeKind.Utc);
                 tx.UpdatedAt = DateTime.UtcNow;

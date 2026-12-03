@@ -32,6 +32,8 @@ namespace api_finances.src.Requests.CreditCard
     public class CreateCreditCardTransactionRequest
     {
         public string? CategoryId { get; set; }
+        public string? SubcategoryId { get; set; }
+        public List<string>? SubcategoryIds { get; set; }
 
         [Required(ErrorMessage = "A descrição da compra é obrigatória.")]
         public string Description { get; set; } = string.Empty;
@@ -48,6 +50,8 @@ namespace api_finances.src.Requests.CreditCard
     public class UpdateCreditCardTransactionRequest
     {
         public string? CategoryId { get; set; }
+        public string? SubcategoryId { get; set; }
+        public List<string>? SubcategoryIds { get; set; }
 
         [Required(ErrorMessage = "A descrição é obrigatória.")]
         public string Description { get; set; } = string.Empty;

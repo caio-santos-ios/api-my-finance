@@ -44,6 +44,10 @@ namespace api_finances.src.Shared.DTOs
         public string InvoiceId { get; set; } = string.Empty;
         public string? CategoryId { get; set; }
         public string CategoryName { get; set; } = "Sem categoria";
+        public string? SubcategoryId { get; set; }
+        public List<string> SubcategoryIds { get; set; } = [];
+        public string? SubcategoryName { get; set; }
+        public List<string> SubcategoryNames { get; set; } = [];
         public string Description { get; set; } = string.Empty;
         public decimal Value { get; set; }
         public DateTime Date { get; set; }
