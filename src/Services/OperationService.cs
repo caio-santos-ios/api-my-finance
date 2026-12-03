@@ -108,6 +108,20 @@ namespace api_finances.src.Services
             });
         }
 
+        private static void NormalizeCategoryFilter(BsonDocument filter)
+        {
+            if (!filter.Contains("categoryId")) return;
+            var val = filter["categoryId"];
+            if (val.IsBsonDocument && val.AsBsonDocument.Contains("$eq") && val.AsBsonDocument["$eq"].IsString)
+            {
+                string raw = val.AsBsonDocument["$eq"].AsString;
+                if (ObjectId.TryParse(raw, out ObjectId objId))
+                {
+                    filter["categoryId"] = new BsonDocument("$in", new BsonArray { raw, objId });
+                }
+            }
+        }
+
         private static void NormalizeSubcategoryFilter(BsonDocument filter)
         {
             if (!filter.Contains("subcategoryId")) return;
@@ -151,6 +165,7 @@ namespace api_finances.src.Services
             try
             {
                 PaginationUtil<Operation> pagination = new(request.QueryParams);
+                NormalizeCategoryFilter(pagination.PipelineFilter);
                 NormalizeSubcategoryFilter(pagination.PipelineFilter);
                 bool sortAfterProject = pagination.OrderBy is "categoryName" or "bankName";
                 List<BsonDocument> pipelineList = [
@@ -259,6 +274,7 @@ namespace api_finances.src.Services
             try
             {
                 PaginationUtil<Operation> pagination = new(request.QueryParams);
+                NormalizeCategoryFilter(pagination.PipelineFilter);
                 NormalizeSubcategoryFilter(pagination.PipelineFilter);
                 BsonDocument[] pipeline = [
                     new("$match", pagination.PipelineFilter),
