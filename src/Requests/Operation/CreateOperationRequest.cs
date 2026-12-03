@@ -10,6 +10,7 @@ namespace api_finances.src.Requests
         public string CategoryId { get; set; } = string.Empty;
 
         public string? SubcategoryId { get; set; }
+        public List<string>? SubcategoryIds { get; set; }
 
         public string BankId { get; set; } = string.Empty;
 

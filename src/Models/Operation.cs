@@ -15,6 +15,9 @@ namespace api_finances.src.Models
         [BsonElement("subcategoryId")]
         [BsonRepresentation(BsonType.ObjectId)]
         public string? SubcategoryId { get; set; }
+
+        [BsonElement("subcategoryIds")]
+        public List<string> SubcategoryIds { get; set; } = [];
         
         [BsonElement("bankId")]
         public string BankId { get; set; } = string.Empty;

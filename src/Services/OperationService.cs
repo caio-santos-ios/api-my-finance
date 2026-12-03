@@ -14,6 +14,100 @@ namespace api_finances.src.Services
         IAttachmentRepository attachmentRepository
     ) : IOperationService
     {
+        private static (List<string> Ids, string? PrimaryId) NormalizeSubcategoryIds(string type, List<string>? subcategoryIds, string? subcategoryId)
+        {
+            if (type == "transfer") return ([], null);
+
+            List<string> ids = [];
+            if (subcategoryIds is { Count: > 0 })
+            {
+                foreach (string raw in subcategoryIds)
+                {
+                    if (!string.IsNullOrWhiteSpace(raw))
+                    {
+                        string trimmed = raw.Trim();
+                        if (!ids.Contains(trimmed)) ids.Add(trimmed);
+                    }
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(subcategoryId))
+            {
+                string trimmed = subcategoryId.Trim();
+                if (!ids.Contains(trimmed)) ids.Add(trimmed);
+            }
+
+            return (ids, ids.Count > 0 ? ids[0] : null);
+        }
+
+        private static BsonDocument EffectiveSubcategoryIdsExpr => new("$cond", new BsonDocument
+        {
+            { "if", new BsonDocument("$gt", new BsonArray
+                {
+                    new BsonDocument("$size", new BsonDocument("$ifNull", new BsonArray { "$subcategoryIds", new BsonArray() })),
+                    0
+                })
+            },
+            { "then", "$subcategoryIds" },
+            { "else", new BsonDocument("$cond", new BsonDocument
+                {
+                    { "if", new BsonDocument("$in", new BsonArray { "$subcategoryId", new BsonArray { BsonNull.Value, "" } }) },
+                    { "then", new BsonArray() },
+                    { "else", new BsonArray { new BsonDocument("$toString", "$subcategoryId") } }
+                })
+            }
+        });
+
+        private static BsonDocument BuildSubcategoriesLookup()
+        {
+            return new BsonDocument("$lookup", new BsonDocument
+            {
+                { "from", "categories" },
+                { "let", new BsonDocument { { "subObjIds", "$subcategoryObjIds" } } },
+                { "pipeline", new BsonArray
+                    {
+                        new BsonDocument("$match", new BsonDocument
+                        {
+                            { "$expr", new BsonDocument
+                                {
+                                    { "$and", new BsonArray
+                                        {
+                                            new BsonDocument("$in", new BsonArray { "$_id", "$$subObjIds" }),
+                                            new BsonDocument("$eq", new BsonArray { "$deleted", false })
+                                        }
+                                    }
+                                }
+                            }
+                        })
+                    }
+                },
+                { "as", "_subcategories" }
+            });
+        }
+
+        private static BsonDocument BuildSubcategoryObjIdsField()
+        {
+            return new BsonDocument("$filter", new BsonDocument
+            {
+                { "input", new BsonDocument("$map", new BsonDocument
+                    {
+                        { "input", EffectiveSubcategoryIdsExpr },
+                        { "as", "sid" },
+                        { "in", new BsonDocument("$convert", new BsonDocument
+                            {
+                                { "input", "$$sid" },
+                                { "to", "objectId" },
+                                { "onError", BsonNull.Value },
+                                { "onNull", BsonNull.Value }
+                            })
+                        }
+                    })
+                },
+                { "as", "oid" },
+                { "cond", new BsonDocument("$ne", new BsonArray { "$$oid", BsonNull.Value }) }
+            });
+        }
+
         private static void NormalizeSubcategoryFilter(BsonDocument filter)
         {
             if (!filter.Contains("subcategoryId")) return;
@@ -21,9 +115,32 @@ namespace api_finances.src.Services
             if (val.IsBsonDocument && val.AsBsonDocument.Contains("$eq") && val.AsBsonDocument["$eq"].IsString)
             {
                 string raw = val.AsBsonDocument["$eq"].AsString;
+                filter.Remove("subcategoryId");
+
+                BsonArray orBranches = [new BsonDocument("subcategoryIds", raw)];
                 if (ObjectId.TryParse(raw, out ObjectId objId))
                 {
-                    filter["subcategoryId"] = new BsonDocument("$in", new BsonArray { raw, objId });
+                    orBranches.Add(new BsonDocument("subcategoryId", new BsonDocument("$in", new BsonArray { raw, objId })));
+                }
+                else
+                {
+                    orBranches.Add(new BsonDocument("subcategoryId", raw));
+                }
+
+                BsonDocument orDoc = new("$or", orBranches);
+                if (filter.Contains("$and") && filter["$and"].IsBsonArray)
+                {
+                    filter["$and"].AsBsonArray.Add(orDoc);
+                }
+                else if (filter.Contains("$or"))
+                {
+                    var existingOr = filter["$or"];
+                    filter.Remove("$or");
+                    filter["$and"] = new BsonArray { new BsonDocument("$or", existingOr), orDoc };
+                }
+                else
+                {
+                    filter["$or"] = orBranches;
                 }
             }
         }
@@ -50,14 +167,7 @@ namespace api_finances.src.Services
                                 { "else", new BsonDocument("$toObjectId", "$categoryId") }
                             })
                         },
-                        { "subcategoryObjId", new BsonDocument("$convert", new BsonDocument
-                            {
-                                { "input", "$subcategoryId" },
-                                { "to", "objectId" },
-                                { "onError", BsonNull.Value },
-                                { "onNull", BsonNull.Value }
-                            })
-                        },
+                        { "subcategoryObjIds", BuildSubcategoryObjIdsField() },
                         { "bankObjId", new BsonDocument("$cond", new BsonDocument
                             {
                                 { "if", new BsonDocument("$in", new BsonArray { "$bankId", new BsonArray { BsonNull.Value, "" } }) },
@@ -75,7 +185,7 @@ namespace api_finances.src.Services
                     }),
 
                     MongoUtil.Lookup("categories", ["$categoryObjId"], ["$_id"], "_categories", [["deleted", false]], 1),
-                    MongoUtil.Lookup("categories", ["$subcategoryObjId"], ["$_id"], "_subcategories", [["deleted", false]], 1),
+                    BuildSubcategoriesLookup(),
                     MongoUtil.Lookup("banks", ["$bankObjId"], ["$_id"], "_banks", [["deleted", false]], 1),
                     MongoUtil.Lookup("banks", ["$destinationBankObjId"], ["$_id"], "_destinationBanks", [["deleted", false]], 1),
 
@@ -96,7 +206,9 @@ namespace api_finances.src.Services
                                 { "else", new BsonDocument("$toString", "$subcategoryId") }
                             })
                         },
+                        {"subcategoryIds", EffectiveSubcategoryIdsExpr},
                         {"subcategoryName", MongoUtil.First("_subcategories.name")},
+                        {"subcategoryNames", "$_subcategories.name"},
                         {"bankId", 1},
                         {"destinationBankId", 1},
                         {"repeat", 1},
@@ -145,14 +257,7 @@ namespace api_finances.src.Services
                                 { "else", new BsonDocument("$toObjectId", "$categoryId") }
                             })
                         },
-                        { "subcategoryObjId", new BsonDocument("$convert", new BsonDocument
-                            {
-                                { "input", "$subcategoryId" },
-                                { "to", "objectId" },
-                                { "onError", BsonNull.Value },
-                                { "onNull", BsonNull.Value }
-                            })
-                        },
+                        { "subcategoryObjIds", BuildSubcategoryObjIdsField() },
                         { "bankObjId", new BsonDocument("$cond", new BsonDocument
                             {
                                 { "if", new BsonDocument("$in", new BsonArray { "$bankId", new BsonArray { BsonNull.Value, "" } }) },
@@ -170,7 +275,7 @@ namespace api_finances.src.Services
                     }),
 
                     MongoUtil.Lookup("categories", ["$categoryObjId"], ["$_id"], "_categories", [["deleted", false]], 1),
-                    MongoUtil.Lookup("categories", ["$subcategoryObjId"], ["$_id"], "_subcategories", [["deleted", false]], 1),
+                    BuildSubcategoriesLookup(),
                     MongoUtil.Lookup("banks", ["$bankObjId"], ["$_id"], "_banks", [["deleted", false]], 1),
                     MongoUtil.Lookup("banks", ["$destinationBankObjId"], ["$_id"], "_destinationBanks", [["deleted", false]], 1),
 
@@ -191,7 +296,9 @@ namespace api_finances.src.Services
                                 { "else", new BsonDocument("$toString", "$subcategoryId") }
                             })
                         },
+                        {"subcategoryIds", EffectiveSubcategoryIdsExpr},
                         {"subcategoryName", MongoUtil.First("_subcategories.name")},
+                        {"subcategoryNames", "$_subcategories.name"},
                         {"bankId", 1},
                         {"destinationBankId", 1},
                         {"repeat", 1},
@@ -237,7 +344,8 @@ namespace api_finances.src.Services
                                 { "then", BsonNull.Value },
                                 { "else", new BsonDocument("$toString", "$subcategoryId") }
                             })
-                        }
+                        },
+                        {"subcategoryIds", EffectiveSubcategoryIdsExpr}
                     }),
                     new("$project", new BsonDocument
                     {
@@ -272,9 +380,9 @@ namespace api_finances.src.Services
 
                 Operation operation = ObjectMapper.Map<CreateOperationRequest, Operation>(request);
                 operation.Recurrence = request.Repeat ? request.Recurrence : string.Empty;
-                operation.SubcategoryId = (request.Type == "transfer" || string.IsNullOrWhiteSpace(request.SubcategoryId))
-                    ? null
-                    : request.SubcategoryId.Trim();
+                var (subIds, primarySubId) = NormalizeSubcategoryIds(request.Type, request.SubcategoryIds, request.SubcategoryId);
+                operation.SubcategoryIds = subIds;
+                operation.SubcategoryId = primarySubId;
 
                 Operation? response = await repository.CreateAsync(operation);
                 if (response is null) return new(null, 400, "Falha ao criar conta.");
@@ -320,9 +428,9 @@ namespace api_finances.src.Services
                 existed.CreatedAt = request.CreatedAt;
                 existed.Value = request.Value;
                 existed.CategoryId = request.CategoryId;
-                existed.SubcategoryId = (request.Type == "transfer" || string.IsNullOrWhiteSpace(request.SubcategoryId))
-                    ? null
-                    : request.SubcategoryId.Trim();
+                var (subIds, primarySubId) = NormalizeSubcategoryIds(request.Type, request.SubcategoryIds, request.SubcategoryId);
+                existed.SubcategoryIds = subIds;
+                existed.SubcategoryId = primarySubId;
                 existed.BankId = request.BankId;
                 existed.DestinationBankId = request.DestinationBankId;
                 existed.Description = request.Description;
