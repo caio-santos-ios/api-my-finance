@@ -14,19 +14,23 @@ namespace api_finances.src.Shared.Utils
         public int PageSize {get;set;}
         public int PageNumber {get;set;} 
         public long Count {get;set;} 
+        public string OrderBy {get;set;}
+        public int SortDirection {get;set;}
         readonly BsonDocument pipelineFilter = [];
         public PaginationUtil(Dictionary<string,string> queries)
         {
             int pageSize = queries.TryGetValue("pageSize", out string? valuePageSize) ? int.Parse(valuePageSize) : 10;
             int pageNumber = queries.TryGetValue("pageNumber", out string? valuePageNumber) ? int.Parse(valuePageNumber) : 1;
-            int sort = queries.TryGetValue("sort", out string? valueSort) ? valueSort.Equals("desc") ? -1 : 1 : -1;
-            string orderBy = queries.TryGetValue("orderBy", out string? valueOrderBy) ? valueOrderBy : "createdAt";
+            int sort = queries.TryGetValue("sort", out string? valueSort) && valueSort.Equals("asc", StringComparison.OrdinalIgnoreCase) ? 1 : -1;
+            string orderBy = queries.TryGetValue("orderBy", out string? valueOrderBy) && !string.IsNullOrWhiteSpace(valueOrderBy) ? valueOrderBy.Trim() : "createdAt";
+            OrderBy = orderBy;
+            SortDirection = sort;
             BsonDocument pipelineSort = new (){{ orderBy, sort}};
 
             int skip = pageSize * (pageNumber - 1);
             int limit = pageSize;
 
-            SortDefinition<T>? sortDefinition = sort.Equals("desc") ? Builders<T>.Sort.Descending(orderBy) : Builders<T>.Sort.Ascending(orderBy);
+            SortDefinition<T>? sortDefinition = sort == -1 ? Builders<T>.Sort.Descending(orderBy) : Builders<T>.Sort.Ascending(orderBy);
 
             foreach (var query in queries)
             {

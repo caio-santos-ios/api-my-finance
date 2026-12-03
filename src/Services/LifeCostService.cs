@@ -470,7 +470,7 @@ namespace api_finances.src.Services
             }
         }
 
-        public async Task<ResponseApi<List<LifeCostOperationItemDTO>>> GetMonthlyOperationsAsync(string userId, int year, int month, string type)
+        public async Task<ResponseApi<List<LifeCostOperationItemDTO>>> GetMonthlyOperationsAsync(string userId, int year, int month, string type, string? orderBy = null, string? sort = null)
         {
             try
             {
@@ -501,6 +501,11 @@ namespace api_finances.src.Services
                         BankName = "-",
                         CreatedAt = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Utc)
                     }).ToList();
+
+                    if (!string.IsNullOrWhiteSpace(orderBy))
+                    {
+                        adjItems = api_finances.src.Shared.Utils.SortUtil.SortList(adjItems, orderBy, sort);
+                    }
 
                     return new(adjItems, 200, "Ajustes obtidos com sucesso");
                 }
@@ -586,7 +591,9 @@ namespace api_finances.src.Services
                     }
                 }
 
-                items = items.OrderByDescending(x => x.CreatedAt).ToList();
+                items = !string.IsNullOrWhiteSpace(orderBy)
+                    ? api_finances.src.Shared.Utils.SortUtil.SortList(items, orderBy, sort)
+                    : items.OrderByDescending(x => x.CreatedAt).ToList();
 
                 return new(items, 200, "Operações obtidas com sucesso");
             }

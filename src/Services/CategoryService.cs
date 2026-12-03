@@ -78,7 +78,9 @@ namespace api_finances.src.Services
             string? name = null,
             string? type = null,
             DateTime? startDate = null,
-            DateTime? endDate = null)
+            DateTime? endDate = null,
+            string? orderBy = null,
+            string? sort = null)
         {
             try
             {
@@ -151,6 +153,11 @@ namespace api_finances.src.Services
                             createdAt = s.CreatedAt
                         }).ToList()
                     });
+                }
+
+                if (!string.IsNullOrWhiteSpace(orderBy))
+                {
+                    tree = api_finances.src.Shared.Utils.SortUtil.SortList(tree, orderBy, sort);
                 }
 
                 return new(tree, 200, "Árvore de categorias listada com sucesso");

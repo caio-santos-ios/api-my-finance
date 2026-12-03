@@ -96,9 +96,9 @@ namespace api_finances.src.Controllers
 
         [Authorize]
         [HttpGet("monthly/operations")]
-        public async Task<IActionResult> GetMonthlyOperations([FromQuery] int year, [FromQuery] int month, [FromQuery] string type = "net")
+        public async Task<IActionResult> GetMonthlyOperations([FromQuery] int year, [FromQuery] int month, [FromQuery] string type = "net", [FromQuery] string? orderBy = null, [FromQuery] string? sort = null)
         {
-            ResponseApi<List<LifeCostOperationItemDTO>> response = await service.GetMonthlyOperationsAsync(UserId, year, month, type);
+            ResponseApi<List<LifeCostOperationItemDTO>> response = await service.GetMonthlyOperationsAsync(UserId, year, month, type, orderBy, sort);
             return StatusCode(response.StatusCode, response.Result);
         }
     }

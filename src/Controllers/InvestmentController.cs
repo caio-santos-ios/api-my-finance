@@ -77,9 +77,9 @@ namespace api_finances.src.Controllers
 
         [Authorize]
         [HttpGet("transactions")]
-        public async Task<IActionResult> GetTransactions([FromQuery] string? assetId, [FromQuery] string? brokerId, [FromQuery] string? kind, [FromQuery] DateTime? start, [FromQuery] DateTime? end)
+        public async Task<IActionResult> GetTransactions([FromQuery] string? assetId, [FromQuery] string? brokerId, [FromQuery] string? kind, [FromQuery] DateTime? start, [FromQuery] DateTime? end, [FromQuery] string? orderBy = null, [FromQuery] string? sort = null)
         {
-            ResponseApi<List<InvestmentTransactionResponse>> response = await service.GetTransactionsAsync(UserId, assetId, brokerId, kind, start, end);
+            ResponseApi<List<InvestmentTransactionResponse>> response = await service.GetTransactionsAsync(UserId, assetId, brokerId, kind, start, end, orderBy, sort);
             return StatusCode(response.StatusCode, response.Result);
         }
 

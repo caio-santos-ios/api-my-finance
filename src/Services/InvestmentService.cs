@@ -251,7 +251,7 @@ namespace api_finances.src.Services
             }
         }
 
-        public async Task<ResponseApi<List<InvestmentTransactionResponse>>> GetTransactionsAsync(string userId, string? assetId = null, string? brokerId = null, string? kind = null, DateTime? start = null, DateTime? end = null)
+        public async Task<ResponseApi<List<InvestmentTransactionResponse>>> GetTransactionsAsync(string userId, string? assetId = null, string? brokerId = null, string? kind = null, DateTime? start = null, DateTime? end = null, string? orderBy = null, string? sort = null)
         {
             try
             {
@@ -286,6 +286,11 @@ namespace api_finances.src.Services
                         Amount = tx.Amount,
                         Notes = tx.Notes
                     });
+                }
+
+                if (!string.IsNullOrWhiteSpace(orderBy))
+                {
+                    response = api_finances.src.Shared.Utils.SortUtil.SortList(response, orderBy, sort);
                 }
 
                 return new(response, 200, "Movimentações obtidas com sucesso");

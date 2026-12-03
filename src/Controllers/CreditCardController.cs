@@ -49,9 +49,9 @@ namespace api_finances.src.Controllers
         }
 
         [HttpGet("{id}/invoices/{invoiceId}/transactions")]
-        public async Task<IActionResult> GetInvoiceTransactions(string id, string invoiceId)
+        public async Task<IActionResult> GetInvoiceTransactions(string id, string invoiceId, [FromQuery] string? orderBy = null, [FromQuery] string? sort = null)
         {
-            var response = await service.GetInvoiceTransactionsAsync(UserId, id, invoiceId);
+            var response = await service.GetInvoiceTransactionsAsync(UserId, id, invoiceId, orderBy, sort);
             return StatusCode(response.StatusCode, response.Result);
         }
 

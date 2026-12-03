@@ -35,9 +35,11 @@ namespace api_finances.src.Controllers
             [FromQuery] string? name = null,
             [FromQuery] string? type = null,
             [FromQuery] DateTime? startDate = null,
-            [FromQuery] DateTime? endDate = null)
+            [FromQuery] DateTime? endDate = null,
+            [FromQuery] string? orderBy = null,
+            [FromQuery] string? sort = null)
         {
-            ResponseApi<List<dynamic>> response = await service.GetTreeAsync(UserId, name, type, startDate, endDate);
+            ResponseApi<List<dynamic>> response = await service.GetTreeAsync(UserId, name, type, startDate, endDate, orderBy, sort);
             return StatusCode(response.StatusCode, response.Result);
         }
 

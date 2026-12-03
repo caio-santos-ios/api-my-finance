@@ -26,9 +26,9 @@ namespace api_finances.src.Controllers
 
         [Authorize]
         [HttpGet("{baseYear:int}/preview")]
-        public async Task<IActionResult> GetPreviewByRoute([FromRoute] int baseYear)
+        public async Task<IActionResult> GetPreviewByRoute([FromRoute] int baseYear, [FromQuery] string? orderBy = null, [FromQuery] string? sort = null)
         {
-            var response = await service.GetPreviewAsync(baseYear, UserId);
+            var response = await service.GetPreviewAsync(baseYear, UserId, orderBy, sort);
             return StatusCode(response.StatusCode, response);
         }
 
@@ -148,9 +148,9 @@ namespace api_finances.src.Controllers
 
         [Authorize]
         [HttpGet("snapshots")]
-        public async Task<IActionResult> GetSnapshots([FromQuery] int? baseYear)
+        public async Task<IActionResult> GetSnapshots([FromQuery] int? baseYear, [FromQuery] string? orderBy = null, [FromQuery] string? sort = null)
         {
-            var response = await service.GetSnapshotsAsync(UserId, baseYear);
+            var response = await service.GetSnapshotsAsync(UserId, baseYear, orderBy, sort);
             return StatusCode(response.StatusCode, response);
         }
 

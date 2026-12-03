@@ -82,9 +82,9 @@ namespace api_finances.src.Controllers
 
         [Authorize]
         [HttpGet("{id}/transactions")]
-        public async Task<IActionResult> GetTransactions(string id)
+        public async Task<IActionResult> GetTransactions(string id, [FromQuery] string? orderBy = null, [FromQuery] string? sort = null)
         {
-            ResponseApi<List<dynamic>> response = await service.GetTransactionsAsync(id);
+            ResponseApi<List<dynamic>> response = await service.GetTransactionsAsync(id, orderBy, sort);
             return StatusCode(response.StatusCode, response);
         }
 

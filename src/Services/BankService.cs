@@ -20,11 +20,19 @@ namespace api_finances.src.Services
             {
                 await repository.RestoreOrphanedBanksAsync();
                 PaginationUtil<Bank> pagination = new(request.QueryParams);
-                BsonDocument[] pipeline = [
+                bool sortAfterProject = pagination.OrderBy == "balance";
+                List<BsonDocument> pipelineList = [
                     new("$match", pagination.PipelineFilter),
-                    new("$sort", pagination.PipelineSort),
-                    new("$skip", pagination.Skip),
-                    new("$limit", pagination.Limit),
+                ];
+
+                if (!sortAfterProject)
+                {
+                    pipelineList.Add(new("$sort", pagination.PipelineSort));
+                    pipelineList.Add(new("$skip", pagination.Skip));
+                    pipelineList.Add(new("$limit", pagination.Limit));
+                }
+
+                pipelineList.AddRange([
 
                     new("$addFields", new BsonDocument
                     {
@@ -90,7 +98,15 @@ namespace api_finances.src.Services
                             })},
                     }),
                     new("$sort", pagination.PipelineSort),
-                ];
+                ]);
+
+                if (sortAfterProject)
+                {
+                    pipelineList.Add(new("$skip", pagination.Skip));
+                    pipelineList.Add(new("$limit", pagination.Limit));
+                }
+
+                BsonDocument[] pipeline = [.. pipelineList];
 
                 List<dynamic> entities = await repository.GetAllAsync(pipeline);
                 int count = await repository.GetCountDocumentsAsync(pipeline);

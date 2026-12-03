@@ -457,11 +457,20 @@ namespace api_finances.src.Services
             };
         }
 
-        public async Task<ResponseApi<TaxPreviewDto>> GetPreviewAsync(int baseYear, string userId)
+        public async Task<ResponseApi<TaxPreviewDto>> GetPreviewAsync(int baseYear, string userId, string? orderBy = null, string? sort = null)
         {
             try
             {
                 var dto = await BuildTaxPreviewInternalAsync(baseYear, userId);
+                if (!string.IsNullOrWhiteSpace(orderBy))
+                {
+                    dto.TaxableIncome = api_finances.src.Shared.Utils.SortUtil.SortList(dto.TaxableIncome, orderBy, sort);
+                    dto.ExemptIncome = api_finances.src.Shared.Utils.SortUtil.SortList(dto.ExemptIncome, orderBy, sort);
+                    dto.ExclusiveIncome = api_finances.src.Shared.Utils.SortUtil.SortList(dto.ExclusiveIncome, orderBy, sort);
+                    dto.Deductions = api_finances.src.Shared.Utils.SortUtil.SortList(dto.Deductions, orderBy, sort);
+                    dto.Assets = api_finances.src.Shared.Utils.SortUtil.SortList(dto.Assets, orderBy, sort);
+                    dto.Debts = api_finances.src.Shared.Utils.SortUtil.SortList(dto.Debts, orderBy, sort);
+                }
                 return new(dto, 200, "Pré-visualização do IR calculada com sucesso");
             }
             catch (Exception ex)
@@ -793,11 +802,15 @@ namespace api_finances.src.Services
             return pdfBytes;
         }
 
-        public async Task<ResponseApi<List<TaxYearSnapshot>>> GetSnapshotsAsync(string userId, int? baseYear = null)
+        public async Task<ResponseApi<List<TaxYearSnapshot>>> GetSnapshotsAsync(string userId, int? baseYear = null, string? orderBy = null, string? sort = null)
         {
             try
             {
                 var list = await repository.GetSnapshotsAsync(userId, baseYear);
+                if (!string.IsNullOrWhiteSpace(orderBy))
+                {
+                    list = api_finances.src.Shared.Utils.SortUtil.SortList(list, orderBy, sort);
+                }
                 return new(list, 200, "Snapshots listados com sucesso");
             }
             catch (Exception ex)

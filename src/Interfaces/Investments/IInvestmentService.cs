@@ -16,7 +16,7 @@ namespace api_finances.src.Interfaces
         Task<ResponseApi<List<MarketAssetSearchResultDto>>> SearchMarketAssetsAsync(string userId, string query);
         Task<ResponseApi<MarketAssetCreateResultDto>> CreateFromMarketAsync(string userId, CreateMarketAssetRequest request);
 
-        Task<ResponseApi<List<InvestmentTransactionResponse>>> GetTransactionsAsync(string userId, string? assetId = null, string? brokerId = null, string? kind = null, DateTime? start = null, DateTime? end = null);
+        Task<ResponseApi<List<InvestmentTransactionResponse>>> GetTransactionsAsync(string userId, string? assetId = null, string? brokerId = null, string? kind = null, DateTime? start = null, DateTime? end = null, string? orderBy = null, string? sort = null);
         Task<ResponseApi<InvestmentTransaction?>> CreateTransactionAsync(string userId, CreateInvestmentTransactionRequest request);
         Task<ResponseApi<InvestmentTransaction?>> UpdateTransactionAsync(string userId, UpdateInvestmentTransactionRequest request);
         Task<ResponseApi<bool>> DeleteTransactionAsync(string userId, string id);

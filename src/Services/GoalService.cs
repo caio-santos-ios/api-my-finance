@@ -20,13 +20,22 @@ namespace api_finances.src.Services
             {
                 var queryParams = new Dictionary<string, string>(request.QueryParams);
                 PaginationUtil<Goal> pagination = new(queryParams);
+                string sortField = pagination.OrderBy == "deadline" ? "targetDate" : pagination.OrderBy;
+                BsonDocument effectiveSort = new(sortField, pagination.SortDirection);
+                bool sortAfterProject = sortField is "targetAmount" or "currentAmount" or "targetDate" or "percent";
 
-                BsonDocument[] pipeline = [
+                List<BsonDocument> pipelineList = [
                     new("$match", pagination.PipelineFilter),
-                    new("$sort", pagination.PipelineSort),
-                    new("$skip", pagination.Skip),
-                    new("$limit", pagination.Limit),
-                    new("$project", new BsonDocument
+                ];
+
+                if (!sortAfterProject)
+                {
+                    pipelineList.Add(new("$sort", effectiveSort));
+                    pipelineList.Add(new("$skip", pagination.Skip));
+                    pipelineList.Add(new("$limit", pagination.Limit));
+                }
+
+                pipelineList.Add(new("$project", new BsonDocument
                     {
                         { "_id", 0 },
                         { "id", new BsonDocument("$toString", "$_id") },
@@ -34,13 +43,28 @@ namespace api_finances.src.Services
                         { "targetAmount", "$target_amount" },
                         { "currentAmount", "$current_amount" },
                         { "targetDate", "$target_date" },
+                        { "percent", new BsonDocument("$cond", new BsonDocument
+                            {
+                                { "if", new BsonDocument("$gt", new BsonArray { "$target_amount", 0 }) },
+                                { "then", new BsonDocument("$divide", new BsonArray { "$current_amount", "$target_amount" }) },
+                                { "else", 0 }
+                            })
+                        },
                         { "icon", 1 },
                         { "color", 1 },
                         { "status", 1 },
                         { "createdAt", 1 },
                         { "updatedAt", 1 }
-                    })
-                ];
+                    }));
+
+                if (sortAfterProject)
+                {
+                    pipelineList.Add(new("$sort", effectiveSort));
+                    pipelineList.Add(new("$skip", pagination.Skip));
+                    pipelineList.Add(new("$limit", pagination.Limit));
+                }
+
+                BsonDocument[] pipeline = [.. pipelineList];
 
                 List<dynamic> entities = await repository.GetAllAsync(pipeline);
                 int count = await repository.GetCountDocumentsAsync(pipeline);
@@ -237,7 +261,7 @@ namespace api_finances.src.Services
             }
         }
 
-        public async Task<ResponseApi<List<dynamic>>> GetTransactionsAsync(string goalId)
+        public async Task<ResponseApi<List<dynamic>>> GetTransactionsAsync(string goalId, string? orderBy = null, string? sort = null)
         {
             try
             {
@@ -280,6 +304,11 @@ namespace api_finances.src.Services
                         investmentAssetTicker = asset?.Ticker
                     };
                 }).ToList();
+
+                if (!string.IsNullOrWhiteSpace(orderBy))
+                {
+                    result = api_finances.src.Shared.Utils.SortUtil.SortList(result, orderBy, sort);
+                }
 
                 return new(result, 200, "Transações de meta listadas com sucesso");
             }

@@ -12,7 +12,7 @@ namespace api_finances.src.Interfaces
         Task<ResponseApi<CreditCard?>> UpdateAsync(string userId, string id, UpdateCreditCardRequest request);
         Task<ResponseApi<bool>> DeleteAsync(string userId, string id);
         Task<ResponseApi<List<CreditCardInvoiceResponseDto>>> GetInvoicesAsync(string userId, string cardId);
-        Task<ResponseApi<List<CreditCardTransactionResponseDto>>> GetInvoiceTransactionsAsync(string userId, string cardId, string invoiceId);
+        Task<ResponseApi<List<CreditCardTransactionResponseDto>>> GetInvoiceTransactionsAsync(string userId, string cardId, string invoiceId, string? orderBy = null, string? sort = null);
         Task<ResponseApi<List<CreditCardTransaction>>> CreateTransactionAsync(string userId, string cardId, CreateCreditCardTransactionRequest request);
         Task<ResponseApi<CreditCardTransaction?>> UpdateTransactionAsync(string userId, string cardId, string txId, UpdateCreditCardTransactionRequest request);
         Task<ResponseApi<bool>> DeleteTransactionAsync(string userId, string cardId, string txId, bool deleteGroup = false);

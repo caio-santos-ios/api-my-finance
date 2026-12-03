@@ -304,7 +304,7 @@ namespace api_finances.src.Services
             }
         }
 
-        public async Task<ResponseApi<List<CreditCardTransactionResponseDto>>> GetInvoiceTransactionsAsync(string userId, string cardId, string invoiceId)
+        public async Task<ResponseApi<List<CreditCardTransactionResponseDto>>> GetInvoiceTransactionsAsync(string userId, string cardId, string invoiceId, string? orderBy = null, string? sort = null)
         {
             try
             {
@@ -336,6 +336,11 @@ namespace api_finances.src.Services
                     TotalInstallments = t.TotalInstallments,
                     InstallmentGroupId = t.InstallmentGroupId
                 }).ToList();
+
+                if (!string.IsNullOrWhiteSpace(orderBy))
+                {
+                    result = api_finances.src.Shared.Utils.SortUtil.SortList(result, orderBy, sort);
+                }
 
                 return new(result, 200, "Lançamentos da fatura listados com sucesso.");
             }

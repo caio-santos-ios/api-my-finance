@@ -14,7 +14,7 @@ namespace api_finances.src.Interfaces
         Task<ResponseApi<Goal?>> CreateAsync(CreateGoalRequest request);
         Task<ResponseApi<Goal?>> UpdateAsync(UpdateGoalRequest request);
         Task<ResponseApi<Goal>> DeleteAsync(DeleteRequest request);
-        Task<ResponseApi<List<dynamic>>> GetTransactionsAsync(string goalId);
+        Task<ResponseApi<List<dynamic>>> GetTransactionsAsync(string goalId, string? orderBy = null, string? sort = null);
         Task<ResponseApi<GoalTransaction?>> AddTransactionAsync(string goalId, CreateGoalTransactionRequest request);
         Task<ResponseApi<bool>> DeleteTransactionAsync(string goalId, string transactionId, string userId);
     }
