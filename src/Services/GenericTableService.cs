@@ -18,6 +18,14 @@ namespace api_finances.src.Services
         {
             try
             {
+                if (request.QueryParams.TryGetValue("table", out string? table) &&
+                    table == "types-banks" &&
+                    request.QueryParams.TryGetValue("createdBy", out string? userId) &&
+                    !string.IsNullOrWhiteSpace(userId))
+                {
+                    await SyncDefaultBanksForUserAsync(userId);
+                }
+
                 PaginationUtil<GenericTable> pagination = new(request.QueryParams);
                 BsonDocument[] pipeline = [
                     new("$match", pagination.PipelineFilter),
@@ -36,6 +44,22 @@ namespace api_finances.src.Services
             catch (Exception ex)
             {
                 return new(null, 500, $"Ocorreu um erro inesperado. Por favor, tente novamente mais tarde. {ex.Message}");
+            }
+        }
+
+        private async Task SyncDefaultBanksForUserAsync(string userId)
+        {
+            List<string> existingCodes = await repository.GetExistingCodesAsync("types-banks", userId);
+            HashSet<string> existingSet = new(existingCodes, StringComparer.OrdinalIgnoreCase);
+
+            List<GenericTable> missing = DefaultBanksCatalog
+                .BuildDefaultBanksAndBrokers(userId)
+                .Where(b => !existingSet.Contains(b.Code))
+                .ToList();
+
+            if (missing.Count > 0)
+            {
+                await repository.InsertManyAsync(missing);
             }
         }
         #endregion

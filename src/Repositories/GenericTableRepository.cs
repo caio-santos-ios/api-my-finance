@@ -15,6 +15,13 @@ namespace api_finances.src.Repository
             List<BsonDocument> results = await context.GenericTables.Aggregate<BsonDocument>(pipeline).ToListAsync();
             return results.Select(doc => BsonSerializer.Deserialize<dynamic>(doc)).ToList();
         }
+        public async Task<List<string>> GetExistingCodesAsync(string table, string userId)
+        {
+            return await context.GenericTables
+                .Find(x => x.Table == table && x.CreatedBy == userId && !x.Deleted)
+                .Project(x => x.Code)
+                .ToListAsync();
+        }
         public async Task<GenericTable?> GetByIdAsync(string id)
         {
             return await context.GenericTables.Find(x => x.Id == id && !x.Deleted).FirstOrDefaultAsync();
@@ -29,6 +36,11 @@ namespace api_finances.src.Repository
         {
             await context.GenericTables.InsertOneAsync(entity);
             return entity;
+        }
+        public async Task InsertManyAsync(List<GenericTable> entities)
+        {
+            if (entities.Count == 0) return;
+            await context.GenericTables.InsertManyAsync(entities);
         }
         #endregion
         #region UPDATE
