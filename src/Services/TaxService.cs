@@ -366,7 +366,7 @@ namespace api_finances.src.Services
             }
 
             var undefinedCatOps = validOps
-                .Where(o => categoryMap.TryGetValue(o.CategoryId, out var cat) && (string.IsNullOrEmpty(cat.IrTreatment) || cat.IrTreatment == "NONE"))
+                .Where(o => categoryMap.TryGetValue(o.CategoryId, out var cat) && string.IsNullOrWhiteSpace(cat.IrTreatment))
                 .Select(o => o.CategoryId)
                 .Distinct()
                 .ToList();
