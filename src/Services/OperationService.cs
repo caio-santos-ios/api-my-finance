@@ -235,6 +235,7 @@ namespace api_finances.src.Services
                         {"bankId", 1},
                         {"destinationBankId", 1},
                         {"repeat", 1},
+                        {"planned", 1},
                         {"recurrence", 1},
                         {"payeeName", 1},
                         {"payeeDocument", 1},
@@ -334,6 +335,7 @@ namespace api_finances.src.Services
                         {"bankId", 1},
                         {"destinationBankId", 1},
                         {"repeat", 1},
+                        {"planned", 1},
                         {"recurrence", 1},
                         {"payeeName", 1},
                         {"payeeDocument", 1},
@@ -411,6 +413,7 @@ namespace api_finances.src.Services
                     return new(null, 400, "A Recorrência é obrigatória.");
 
                 Operation operation = ObjectMapper.Map<CreateOperationRequest, Operation>(request);
+                operation.Planned = request.Type == "expense" && request.Planned;
                 operation.Recurrence = request.Repeat ? request.Recurrence : string.Empty;
                 var (subIds, primarySubId) = NormalizeSubcategoryIds(request.Type, request.SubcategoryIds, request.SubcategoryId);
                 operation.SubcategoryIds = subIds;
@@ -468,6 +471,7 @@ namespace api_finances.src.Services
                 existed.Description = request.Description;
                 existed.Type = request.Type;
                 existed.Repeat = request.Repeat;
+                existed.Planned = request.Type == "expense" && request.Planned;
                 existed.Recurrence = request.Repeat ? request.Recurrence : string.Empty;
                 existed.PayeeName = request.PayeeName;
                 existed.PayeeDocument = request.PayeeDocument;
