@@ -124,38 +124,65 @@ namespace api_finances.src.Services
 
         private static void NormalizeSubcategoryFilter(BsonDocument filter)
         {
-            if (!filter.Contains("subcategoryId")) return;
-            var val = filter["subcategoryId"];
-            if (val.IsBsonDocument && val.AsBsonDocument.Contains("$eq") && val.AsBsonDocument["$eq"].IsString)
+            List<string> ids = [];
+
+            if (filter.Contains("subcategoryId"))
             {
-                string raw = val.AsBsonDocument["$eq"].AsString;
+                var val = filter["subcategoryId"];
                 filter.Remove("subcategoryId");
+                if (val.IsBsonDocument && val.AsBsonDocument.Contains("$eq") && val.AsBsonDocument["$eq"].IsString)
+                {
+                    string raw = val.AsBsonDocument["$eq"].AsString.Trim();
+                    if (!string.IsNullOrEmpty(raw) && !ids.Contains(raw)) ids.Add(raw);
+                }
+            }
 
-                BsonArray orBranches = [new BsonDocument("subcategoryIds", raw)];
-                if (ObjectId.TryParse(raw, out ObjectId objId))
+            if (filter.Contains("subcategoryIds"))
+            {
+                var val = filter["subcategoryIds"];
+                filter.Remove("subcategoryIds");
+                if (val.IsBsonDocument && val.AsBsonDocument.Contains("$eq") && val.AsBsonDocument["$eq"].IsString)
                 {
-                    orBranches.Add(new BsonDocument("subcategoryId", new BsonDocument("$in", new BsonArray { raw, objId })));
+                    foreach (string part in val.AsBsonDocument["$eq"].AsString.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        string trimmed = part.Trim();
+                        if (!string.IsNullOrEmpty(trimmed) && !ids.Contains(trimmed)) ids.Add(trimmed);
+                    }
                 }
-                else
-                {
-                    orBranches.Add(new BsonDocument("subcategoryId", raw));
-                }
+            }
 
-                BsonDocument orDoc = new("$or", orBranches);
-                if (filter.Contains("$and") && filter["$and"].IsBsonArray)
+            if (ids.Count == 0) return;
+
+            BsonArray stringValues = new(ids.Select(id => (BsonValue)id));
+            BsonArray mixedValues = [];
+            foreach (string id in ids)
+            {
+                mixedValues.Add(id);
+                if (ObjectId.TryParse(id, out ObjectId objId))
                 {
-                    filter["$and"].AsBsonArray.Add(orDoc);
+                    mixedValues.Add(objId);
                 }
-                else if (filter.Contains("$or"))
-                {
-                    var existingOr = filter["$or"];
-                    filter.Remove("$or");
-                    filter["$and"] = new BsonArray { new BsonDocument("$or", existingOr), orDoc };
-                }
-                else
-                {
-                    filter["$or"] = orBranches;
-                }
+            }
+
+            BsonArray orBranches = [
+                new BsonDocument("subcategoryIds", new BsonDocument("$in", stringValues)),
+                new BsonDocument("subcategoryId", new BsonDocument("$in", mixedValues)),
+            ];
+
+            BsonDocument orDoc = new("$or", orBranches);
+            if (filter.Contains("$and") && filter["$and"].IsBsonArray)
+            {
+                filter["$and"].AsBsonArray.Add(orDoc);
+            }
+            else if (filter.Contains("$or"))
+            {
+                var existingOr = filter["$or"];
+                filter.Remove("$or");
+                filter["$and"] = new BsonArray { new BsonDocument("$or", existingOr), orDoc };
+            }
+            else
+            {
+                filter["$or"] = orBranches;
             }
         }
 
