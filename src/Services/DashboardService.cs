@@ -179,6 +179,19 @@ namespace api_finances.src.Services
             {
                 Dashboard dashboard = ObjectMapper.Map<CreateDashboardRequest, Dashboard>(request);
 
+                List<Dashboard> existing = await repository.GetDashAsync(dashboard.CreatedBy);
+                if (existing.Any(d => d.Sequence == dashboard.Sequence))
+                {
+                    DateTime now = DateTime.UtcNow;
+                    foreach (Dashboard other in existing.Where(d => d.Sequence >= dashboard.Sequence))
+                    {
+                        other.Sequence += 1;
+                        other.UpdatedAt = now;
+                        other.UpdatedBy = request.CreatedBy;
+                        await repository.UpdateAsync(other);
+                    }
+                }
+
                 Dashboard? response = await repository.CreateAsync(dashboard);
                 if (response is null) return new(null, 400, "Falha ao criar dashboard.");
 
@@ -197,6 +210,22 @@ namespace api_finances.src.Services
             {
                 Dashboard? existed = await repository.GetByIdAsync(request.Id);
                 if (existed is null) return new(null, 404, "Dashboard não encontrado.");
+
+                int oldSequence = existed.Sequence;
+                int newSequence = request.Sequence;
+
+                if (newSequence != oldSequence)
+                {
+                    List<Dashboard> userDashboards = await repository.GetDashAsync(existed.CreatedBy);
+                    Dashboard? conflicting = userDashboards.FirstOrDefault(d => d.Id != existed.Id && d.Sequence == newSequence);
+                    if (conflicting is not null)
+                    {
+                        conflicting.Sequence = oldSequence;
+                        conflicting.UpdatedAt = DateTime.UtcNow;
+                        conflicting.UpdatedBy = request.UpdatedBy;
+                        await repository.UpdateAsync(conflicting);
+                    }
+                }
 
                 existed.Name = request.Name;
                 existed.Type = request.Type;
