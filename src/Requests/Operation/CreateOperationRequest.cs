@@ -23,6 +23,7 @@ namespace api_finances.src.Requests
         public string Type { get; set; } = string.Empty;
         public bool Repeat { get; set; } = false;
         public bool Planned { get; set; } = false;
+        public List<OperationAllocationRequest>? Allocations { get; set; }
         public string Recurrence { get; set; } = string.Empty;
         public string Origin { get; set; } = string.Empty;
         public string OriginId { get; set; } = string.Empty;
@@ -30,5 +31,14 @@ namespace api_finances.src.Requests
         public string? PayeeDocument { get; set; }
         public DateTime Date { get; set; } = DateTime.UtcNow;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    public class OperationAllocationRequest
+    {
+        public string CategoryId { get; set; } = string.Empty;
+        public string? SubcategoryId { get; set; }
+        public decimal Quantity { get; set; } = 1;
+        public decimal Amount { get; set; }
+        public string? Description { get; set; }
     }
 }

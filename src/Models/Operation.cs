@@ -54,5 +54,26 @@ namespace api_finances.src.Models
 
         [BsonElement("payeeDocument")]
         public string? PayeeDocument { get; set; }
+
+        [BsonElement("allocations")]
+        public List<OperationAllocation> Allocations { get; set; } = [];
+    }
+
+    public class OperationAllocation
+    {
+        [BsonElement("categoryId")]
+        public string CategoryId { get; set; } = string.Empty;
+
+        [BsonElement("subcategoryId")]
+        public string? SubcategoryId { get; set; }
+
+        [BsonElement("quantity")]
+        public decimal Quantity { get; set; } = 1;
+
+        [BsonElement("amount")]
+        public decimal Amount { get; set; }
+
+        [BsonElement("description")]
+        public string? Description { get; set; }
     }
 }

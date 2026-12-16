@@ -26,6 +26,7 @@ namespace api_finances.src.Requests
         public string Type { get; set; } = string.Empty;
         public bool Repeat { get; set; } = false;
         public bool Planned { get; set; } = false;
+        public List<OperationAllocationRequest>? Allocations { get; set; }
         public string Recurrence { get; set; } = string.Empty;
         public string? PayeeName { get; set; }
         public string? PayeeDocument { get; set; }

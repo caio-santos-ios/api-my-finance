@@ -40,6 +40,29 @@ namespace api_finances.src.Services
             return (ids, ids.Count > 0 ? ids[0] : null);
         }
 
+        private static List<OperationAllocation> NormalizeAllocations(string type, List<OperationAllocationRequest>? raw)
+        {
+            if (type == "transfer" || raw is null || raw.Count == 0) return [];
+
+            List<OperationAllocation> list = [];
+            foreach (var item in raw)
+            {
+                string catId = item.CategoryId?.Trim() ?? string.Empty;
+                string? subId = string.IsNullOrWhiteSpace(item.SubcategoryId) ? null : item.SubcategoryId.Trim();
+                if (string.IsNullOrEmpty(catId) && string.IsNullOrEmpty(subId)) continue;
+
+                list.Add(new OperationAllocation
+                {
+                    CategoryId = catId,
+                    SubcategoryId = subId,
+                    Quantity = item.Quantity > 0 ? item.Quantity : 1,
+                    Amount = item.Amount >= 0 ? item.Amount : 0,
+                    Description = string.IsNullOrWhiteSpace(item.Description) ? null : item.Description.Trim(),
+                });
+            }
+            return list;
+        }
+
         private static BsonDocument EffectiveSubcategoryIdsExpr => new("$cond", new BsonDocument
         {
             { "if", new BsonDocument("$gt", new BsonArray
@@ -263,6 +286,7 @@ namespace api_finances.src.Services
                         {"destinationBankId", 1},
                         {"repeat", 1},
                         {"planned", 1},
+                        {"allocations", 1},
                         {"recurrence", 1},
                         {"payeeName", 1},
                         {"payeeDocument", 1},
@@ -363,6 +387,7 @@ namespace api_finances.src.Services
                         {"destinationBankId", 1},
                         {"repeat", 1},
                         {"planned", 1},
+                        {"allocations", 1},
                         {"recurrence", 1},
                         {"payeeName", 1},
                         {"payeeDocument", 1},
@@ -445,6 +470,7 @@ namespace api_finances.src.Services
                 var (subIds, primarySubId) = NormalizeSubcategoryIds(request.Type, request.SubcategoryIds, request.SubcategoryId);
                 operation.SubcategoryIds = subIds;
                 operation.SubcategoryId = primarySubId;
+                operation.Allocations = NormalizeAllocations(request.Type, request.Allocations);
 
                 Operation? response = await repository.CreateAsync(operation);
                 if (response is null) return new(null, 400, "Falha ao criar conta.");
@@ -493,6 +519,7 @@ namespace api_finances.src.Services
                 var (subIds, primarySubId) = NormalizeSubcategoryIds(request.Type, request.SubcategoryIds, request.SubcategoryId);
                 existed.SubcategoryIds = subIds;
                 existed.SubcategoryId = primarySubId;
+                existed.Allocations = NormalizeAllocations(request.Type, request.Allocations);
                 existed.BankId = request.BankId;
                 existed.DestinationBankId = request.DestinationBankId;
                 existed.Description = request.Description;
