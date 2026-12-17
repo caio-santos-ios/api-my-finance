@@ -6,12 +6,13 @@ using Microsoft.AspNetCore.Mvc;
 using api_finances.src.Requests;
 using Microsoft.Extensions.Primitives;
 using api_finances.src.Models;
+using api_finances.src.Models.Nfce;
 
 namespace api_finances.src.Controllers
 {
     [Route("api/operations")]
     [ApiController]
-    public class OperationController(IOperationService service) : ControllerBase
+    public class OperationController(IOperationService service, INfceService nfceService) : ControllerBase
     {
         private string UserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
 
@@ -76,6 +77,15 @@ namespace api_finances.src.Controllers
         public async Task<IActionResult> Delete(string id)
         {
             ResponseApi<Operation> response = await service.DeleteAsync(new() { Id = id, DeletedBy = UserId });
+            return StatusCode(response.StatusCode, response.Result);
+        }
+
+        [Authorize]
+        [HttpPost("import-nfce")]
+        public async Task<IActionResult> ImportNfce([FromBody] ImportNfceRequest request)
+        {
+            if (request == null) return BadRequest("Dados inválidos.");
+            ResponseApi<NfceImportResult?> response = await nfceService.ImportFromQrCodeAsync(request);
             return StatusCode(response.StatusCode, response.Result);
         }
     }

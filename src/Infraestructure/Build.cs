@@ -90,6 +90,15 @@ namespace api_finances.src.Configuration
             builder.Services.AddTransient<ITaxService, TaxService>();
 
             builder.Services.AddHttpClient();
+            builder.Services.AddHttpClient("NfceClient")
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+                {
+                    AllowAutoRedirect = true,
+                    UseCookies = true,
+                    CookieContainer = new System.Net.CookieContainer(),
+                    AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate
+                });
+            builder.Services.AddTransient<INfceService, NfceService>();
             builder.Services.AddTransient<IAiService, AiService>();
             builder.Services.AddTransient<ICreditCardService, CreditCardService>();
 
