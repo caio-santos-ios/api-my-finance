@@ -46,6 +46,9 @@ namespace api_finances.src.Models
         [BsonElement("planned")]
         public bool Planned { get; set; } = false;
 
+        [BsonElement("thirdParty")]
+        public bool ThirdParty { get; set; } = false;
+
         [BsonElement("recurrence")]
         public string Recurrence { get; set; } = string.Empty;
 

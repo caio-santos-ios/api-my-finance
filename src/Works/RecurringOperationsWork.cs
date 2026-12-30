@@ -118,6 +118,7 @@ namespace api_finances.src.Works
                 OriginId = originId,
                 Repeat = false,
                 Planned = operation.Planned,
+                ThirdParty = operation.ThirdParty,
                 Allocations = operation.Allocations,
                 Recurrence = string.Empty,
                 PayeeName = operation.PayeeName,

@@ -286,6 +286,7 @@ namespace api_finances.src.Services
                         {"destinationBankId", 1},
                         {"repeat", 1},
                         {"planned", 1},
+                        {"thirdParty", 1},
                         {"allocations", 1},
                         {"recurrence", 1},
                         {"payeeName", 1},
@@ -387,6 +388,7 @@ namespace api_finances.src.Services
                         {"destinationBankId", 1},
                         {"repeat", 1},
                         {"planned", 1},
+                        {"thirdParty", 1},
                         {"allocations", 1},
                         {"recurrence", 1},
                         {"payeeName", 1},
@@ -466,6 +468,7 @@ namespace api_finances.src.Services
 
                 Operation operation = ObjectMapper.Map<CreateOperationRequest, Operation>(request);
                 operation.Planned = request.Type == "expense" && request.Planned;
+                operation.ThirdParty = request.Type == "expense" && request.ThirdParty;
                 operation.Recurrence = request.Repeat ? request.Recurrence : string.Empty;
                 var (subIds, primarySubId) = NormalizeSubcategoryIds(request.Type, request.SubcategoryIds, request.SubcategoryId);
                 operation.SubcategoryIds = subIds;
@@ -526,6 +529,7 @@ namespace api_finances.src.Services
                 existed.Type = request.Type;
                 existed.Repeat = request.Repeat;
                 existed.Planned = request.Type == "expense" && request.Planned;
+                existed.ThirdParty = request.Type == "expense" && request.ThirdParty;
                 existed.Recurrence = request.Repeat ? request.Recurrence : string.Empty;
                 existed.PayeeName = request.PayeeName;
                 existed.PayeeDocument = request.PayeeDocument;
