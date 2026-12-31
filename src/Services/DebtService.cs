@@ -12,7 +12,8 @@ namespace api_finances.src.Services
     public class DebtService(
         IDebtRepository repository,
         IOperationRepository operationRepository,
-        IDebtPaymentRepository paymentRepository
+        IDebtPaymentRepository paymentRepository,
+        IAttachmentRepository attachmentRepository
     ) : IDebtService
     {
         public async Task<ResponseApi<PaginationApi<List<dynamic>>>> GetAllAsync(GetAllRequest request)
@@ -367,6 +368,16 @@ namespace api_finances.src.Services
                     CreatedBy = request.CreatedBy
                 };
                 await paymentRepository.CreateAsync(payment);
+
+                if (!string.IsNullOrEmpty(request.ParentId))
+                {
+                    List<Attachment> attachments = await attachmentRepository.GetByParentIdAsync(request.ParentId, "debt-payments");
+                    foreach (Attachment attachment in attachments)
+                    {
+                        attachment.ParentId = payment.Id;
+                        await attachmentRepository.UpdateAsync(attachment);
+                    }
+                }
 
                 if (request.CreateExpenseOperation)
                 {

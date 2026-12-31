@@ -23,5 +23,7 @@ public class AddDebtPaymentRequest
 
     public string Note { get; set; } = string.Empty;
 
+    public string? ParentId { get; set; }
+
     public string CreatedBy { get; set; } = string.Empty;
 }
