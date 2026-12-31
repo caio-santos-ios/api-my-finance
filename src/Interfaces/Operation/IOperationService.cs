@@ -12,5 +12,6 @@ namespace api_finances.src.Interfaces
         Task<ResponseApi<Models.Operation?>> CreateAsync(CreateOperationRequest request);
         Task<ResponseApi<Models.Operation?>> UpdateAsync(UpdateOperationRequest request);
         Task<ResponseApi<Models.Operation>> DeleteAsync(DeleteRequest request);
+        Task<byte[]> ExportExcelAsync(GetAllRequest request);
     }
 }

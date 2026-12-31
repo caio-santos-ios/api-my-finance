@@ -5,6 +5,7 @@ using api_finances.src.Requests;
 using api_finances.src.Shared.DTOs;
 using api_finances.src.Shared.Utils;
 using api_finances.src.Utils;
+using ClosedXML.Excel;
 using MongoDB.Bson;
 
 namespace api_finances.src.Services
@@ -568,5 +569,135 @@ namespace api_finances.src.Services
             }
         }
         #endregion
+        public async Task<byte[]> ExportExcelAsync(GetAllRequest request)
+        {
+            ResponseApi<List<dynamic>> result = await GetSelectAsync(request);
+            List<dynamic> items = result.Result.Data is List<dynamic> list ? list : [];
+
+            using var workbook = new XLWorkbook();
+            var ws = workbook.Worksheets.Add("Operações");
+
+            string[] headers =
+            [
+                "Data",
+                "Tipo",
+                "Descrição",
+                "Categoria",
+                "Subcategorias",
+                "Banco",
+                "Banco Destino",
+                "Valor (R$)",
+                "Planejada",
+                "Terceiros",
+                "Recorrente",
+                "Favorecido / Pagador"
+            ];
+
+            for (int c = 0; c < headers.Length; c++)
+            {
+                var cell = ws.Cell(1, c + 1);
+                cell.Value = headers[c];
+                cell.Style.Font.Bold = true;
+                cell.Style.Font.FontColor = XLColor.White;
+                cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#4F46E5");
+                cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            }
+            ws.Row(1).Height = 24;
+
+            int row = 2;
+            decimal totalIncome = 0m;
+            decimal totalExpense = 0m;
+
+            foreach (dynamic item in items)
+            {
+                var dict = item as IDictionary<string, object>;
+                string GetStr(string key) => dict != null && dict.TryGetValue(key, out var v) && v != null ? v.ToString() ?? "" : "";
+
+                string typeRaw = GetStr("type");
+                string typeLabel = typeRaw switch
+                {
+                    "income" => "Receita",
+                    "expense" => "Despesa",
+                    "transfer" => "Transferência",
+                    _ => typeRaw
+                };
+
+                decimal val = 0m;
+                if (dict != null && dict.TryGetValue("value", out var rawVal) && rawVal != null)
+                {
+                    decimal.TryParse(rawVal.ToString(), out val);
+                }
+
+                if (typeRaw == "income") totalIncome += val;
+                else if (typeRaw == "expense") totalExpense += val;
+
+                string subcats = "";
+                if (dict != null && dict.TryGetValue("subcategoryNames", out var subNamesObj) && subNamesObj is IEnumerable<object> subEnum)
+                {
+                    subcats = string.Join(", ", subEnum.Select(x => x?.ToString()).Where(s => !string.IsNullOrWhiteSpace(s)));
+                }
+                if (string.IsNullOrWhiteSpace(subcats))
+                {
+                    subcats = GetStr("subcategoryName");
+                }
+
+                if (dict != null && dict.TryGetValue("createdAt", out var createdAtObj) && createdAtObj is DateTime dt)
+                {
+                    ws.Cell(row, 1).Value = dt.ToLocalTime();
+                    ws.Cell(row, 1).Style.DateFormat.Format = "dd/MM/yyyy HH:mm";
+                }
+                else
+                {
+                    ws.Cell(row, 1).Value = GetStr("createdAt");
+                }
+
+                bool IsTrue(string key) => dict != null && dict.TryGetValue(key, out var b) && b is bool bv && bv;
+
+                ws.Cell(row, 2).Value = typeLabel;
+                ws.Cell(row, 3).Value = GetStr("description");
+                ws.Cell(row, 4).Value = GetStr("categoryName");
+                ws.Cell(row, 5).Value = subcats;
+                ws.Cell(row, 6).Value = GetStr("bankName");
+                ws.Cell(row, 7).Value = GetStr("destinationBankName");
+                ws.Cell(row, 8).Value = val;
+                ws.Cell(row, 8).Style.NumberFormat.Format = "R$ #,##0.00";
+                ws.Cell(row, 9).Value = IsTrue("planned") ? "Sim" : "Não";
+                ws.Cell(row, 10).Value = IsTrue("thirdParty") ? "Sim" : "Não";
+                ws.Cell(row, 11).Value = IsTrue("repeat") ? "Sim" : "Não";
+                ws.Cell(row, 12).Value = GetStr("payeeName");
+
+                row++;
+            }
+
+            if (items.Count > 0)
+            {
+                row++;
+                ws.Cell(row, 7).Value = "Total Receitas:";
+                ws.Cell(row, 7).Style.Font.Bold = true;
+                ws.Cell(row, 8).Value = totalIncome;
+                ws.Cell(row, 8).Style.Font.Bold = true;
+                ws.Cell(row, 8).Style.NumberFormat.Format = "R$ #,##0.00";
+
+                row++;
+                ws.Cell(row, 7).Value = "Total Despesas:";
+                ws.Cell(row, 7).Style.Font.Bold = true;
+                ws.Cell(row, 8).Value = totalExpense;
+                ws.Cell(row, 8).Style.Font.Bold = true;
+                ws.Cell(row, 8).Style.NumberFormat.Format = "R$ #,##0.00";
+
+                row++;
+                ws.Cell(row, 7).Value = "Saldo:";
+                ws.Cell(row, 7).Style.Font.Bold = true;
+                ws.Cell(row, 8).Value = totalIncome - totalExpense;
+                ws.Cell(row, 8).Style.Font.Bold = true;
+                ws.Cell(row, 8).Style.NumberFormat.Format = "R$ #,##0.00";
+            }
+
+            ws.Columns().AdjustToContents();
+
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            return stream.ToArray();
+        }
     }
 }

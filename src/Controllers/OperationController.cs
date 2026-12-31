@@ -45,6 +45,24 @@ namespace api_finances.src.Controllers
         }
 
         [Authorize]
+        [HttpGet("export")]
+        public async Task<IActionResult> Export()
+        {
+            if (!string.IsNullOrEmpty(UserId))
+            {
+                Dictionary<string, StringValues> query = new(Request.Query);
+                query["createdBy"] = UserId;
+                Request.Query = new QueryCollection(query);
+            }
+            byte[] xlsxBytes = await service.ExportExcelAsync(new(Request.Query));
+            return File(
+                xlsxBytes,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"Operacoes_{DateTime.UtcNow:yyyy-MM-dd}.xlsx"
+            );
+        }
+
+        [Authorize]
         [HttpGet("{id}")]
         public async Task<IActionResult> GetByIdAsync(string id)
         {
